@@ -7,7 +7,12 @@ const TEXT_PAGES = [
 `## 請改用電腦作答
 本研究的閱讀文章較長，為了讓每位受試者的作答環境一致，只能使用**電腦**（桌機或筆電）作答，螢幕寬度至少需要 {{MIN_WIDTH}}px。手機與平板無法進入作答。
 
-請改用電腦開啟同一個連結。` }] },
+請改用電腦開啟同一個連結。` },
+    { key: "device_narrow", label: "電腦畫面太窄時", rows: 4, def:
+`## 畫面太窄
+請把瀏覽器視窗放到最大。若仍看到這一頁，請按住 **Ctrl** 再按 **－**（Mac 為 **Command** 和 **－**），把畫面縮小。
+
+調整好會自動繼續。` }] },
   { page: "consent", name: "研究說明與知情同意", fields: [
     { key: "consent", label: "說明", rows: 22, def:
 `# 學測國文閱讀作答研究：研究說明與知情同意
@@ -143,6 +148,7 @@ const radios = (name, opts, required = true) => `<div class="opts">${opts.map(o 
 const fieldQ = (n, html, body) => `<div class="field"><span class="q">${n ? n + ". " : ""}${html}</span>${body}</div>`;   // html 已經過 renderTextInline
 const PAGE_HTML = {
   device: (T, V, demo) => `<div class="panel">${renderText(T.device_block, V)}${demo ? '<p class="muted">示範模式可以繼續；正式施測時這一頁沒有按鈕。</p><button class="btn" type="button" data-next>示範：仍要繼續</button>' : ""}</div>`,
+  device_narrow: (T, V) => `<div class="panel">${renderText(T.device_narrow, V)}</div>`,
   consent: (T, V) => `<form class="stack"><div class="panel wide consent">${renderText(T.consent, V)}</div>
     <div class="panel wide"><label><input type="checkbox" name="consent" value="yes" required> ${inline(T.consent_agree)}</label></div>
     <button class="btn center" type="submit">同意並繼續</button></form>`,

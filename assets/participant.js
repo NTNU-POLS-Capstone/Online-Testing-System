@@ -195,18 +195,19 @@
   };
 
   /* ---------- 裝置檢查：只限電腦 ---------- */
+  const wideEnough = () => window.innerWidth >= CFG.MIN_WIDTH;
   const isComputer = () => {
     const ua = navigator.userAgent;
     const mobile = /Mobi|Android|iPhone|iPad|iPod|Tablet|Silk|Kindle|PlayBook/i.test(ua);
     const iPadOS = navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
     const touchOnly = matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches;
-    return !mobile && !iPadOS && !touchOnly && window.innerWidth >= CFG.MIN_WIDTH;
+    return !mobile && !iPadOS && !touchOnly;
   };
   // 實體施測：只看寬度與有沒有滑鼠／觸控板，不看是不是 Android；轉向或接上觸控板後自動繼續
   async function onsiteCheck() {
     let force = false, last = "";
     for (;;) {
-      const why = window.innerWidth < CFG.MIN_WIDTH ? "width" : !force && !matchMedia("(any-pointer: fine)").matches ? "pointer" : "";
+      const why = !wideEnough() ? "width" : !force && !matchMedia("(any-pointer: fine)").matches ? "pointer" : "";
       if (!why) return;
       if (why !== last) {
         show(PAGE_HTML.device_onsite(why, V));
@@ -218,10 +219,14 @@
   }
   async function deviceCheck() {
     if (ONSITE) return onsiteCheck();
-    if (isComputer()) return;
-    show(PAGE_HTML.device(T, V, API.demo));
-    if (API.demo) await nextClick("[data-next]");
-    else await new Promise(() => {});                // 正式施測時停在這頁
+    if (!isComputer()) {
+      show(PAGE_HTML.device(T, V, API.demo));
+      if (API.demo) await nextClick("[data-next]");
+      else await new Promise(() => {});              // 正式施測時停在這頁
+    } else if (!wideEnough()) {                      // 是電腦但畫面太窄（例如縮放 150%）：調整好自動繼續
+      show(PAGE_HTML.device_narrow(T, V));
+      while (!wideEnough()) await new Promise(r => setTimeout(r, 300));
+    }
   }
 
   // 同意後就開始保存進度：之後重新整理會回到背景問卷，不必再看一次知情同意
@@ -253,6 +258,7 @@
     // 內建題目存在 Sessions 同名欄位；管理者新增的題目放在 bg_extra
     const answers = {}, extra = {};
     Object.entries(raw).forEach(([k, v]) => { (BG_COLUMNS.includes(k) ? answers : extra)[k] = v; });
+    if (!TEST || ONSITE) extra["施測方式"] = ONSITE ? "實體" : "遠端";      // 依網址自動記錄，不是受試者填的
     if (Object.keys(extra).length) answers.bg_extra = extra;
     const btn = form.querySelector("button[type=submit]"); btn.disabled = true; btn.textContent = "載入中…";
     let booklet;
@@ -504,8 +510,7 @@
     await consent(Date.now());
     await background();
   } else {
-    if (ONSITE) await onsiteCheck();
-    else if (!isComputer() && !API.demo) { show(PAGE_HTML.device(T, V, false)); return; }
+    await deviceCheck();
     if (S.stage === "background") {      // 還在背景問卷：直接回到問卷（不需要全螢幕，不顯示接續頁）
       if (ONSITE) await resume();        // 多人共用：先確認是不是同一個人，避免下一位接到前一位的問卷
       else { S.nReloads = (S.nReloads || 0) + 1; saveState(); }

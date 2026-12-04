@@ -639,11 +639,12 @@ function renderData() {
      ...A.rows.map(r => [r.booklet, r.set_id, r.no, r.item_id, r.answer, r.N, r.P, r.D, r.blank, ...KEYS.map(k => r.dist[k]), r.meanEff, r.meanRt == null ? "" : r.meanRt / 1000])]));
   const longRows = onlyIncluded => {
     const setMap = Object.fromEntries(S.data.sets.map(s => [s.set_id, s]));
-    const out = [["受試者", "題本", "題組", "題組順序", "題目代碼", "作答", "正確答案", "答對", "首次作答毫秒", "題組作答毫秒", "進入題組次數（重新整理會增加）", "心力耗費", "心力作答毫秒", "離開次數", "離開毫秒", "退出全螢幕", "畫記段數", "納入分析"]];
+    const out = [["受試者", "題本", "題組", "題組順序", "題目代碼", "作答", "正確答案", "答對", "首次作答毫秒", "題組作答毫秒", "進入題組次數（重新整理會增加）", "心力耗費", "心力作答毫秒", "離開次數", "離開毫秒", "退出全螢幕", "畫記段數", "納入分析", "施測方式"]];
+    const modeOf = Object.fromEntries(A.people.map(p => [p.pid, (p.bg_extra || {})["施測方式"] ?? ""]));   // 加這個欄位以前的資料是空白
     const inc = new Set(A.included.map(p => p.pid));
     A.resp.filter(r => !onlyIncluded || inc.has(r.pid)).forEach(r => (setMap[r.set_id]?.items || Object.keys(r.responses || {}).map(id => ({ id }))).forEach(it => {
       const a = (r.responses || {})[it.id] ?? "";
-      out.push([r.pid, r.booklet, r.set_id, r.set_order, it.id, a, it.answer ?? "", (r.correct || {})[it.id] ? 1 : 0, (r.first_answer_ms || {})[it.id] ?? "", r.rt_ms, r.n_visits || 1, r.effort, r.effort_rt_ms, r.n_leaves, r.leave_ms, r.n_fullscreen_exits, (r.highlights || []).length, inc.has(r.pid) ? 1 : 0]);
+      out.push([r.pid, r.booklet, r.set_id, r.set_order, it.id, a, it.answer ?? "", (r.correct || {})[it.id] ? 1 : 0, (r.first_answer_ms || {})[it.id] ?? "", r.rt_ms, r.n_visits || 1, r.effort, r.effort_rt_ms, r.n_leaves, r.leave_ms, r.n_fullscreen_exits, (r.highlights || []).length, inc.has(r.pid) ? 1 : 0, modeOf[r.pid] ?? ""]);
     }));
     return out;
   };
@@ -775,7 +776,7 @@ function textPreview(page) {
     .map(b => S.sets.filter(s => String(s.booklet) === b && s.active !== false).length));
   const V = textVars(APP_CONFIG, { N_SETS: nSets, N: 2 });
   const html = {
-    device: () => PAGE_HTML.device(T, V, false),
+    device: () => PAGE_HTML.device(T, V, false) + "<hr>" + PAGE_HTML.device_narrow(T, V),
     consent: () => PAGE_HTML.consent(T, V),
     background: () => PAGE_HTML.background(T, V, APP_CONFIG),
     instructions: () => PAGE_HTML.instructions(T, V),
