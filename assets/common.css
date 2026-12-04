@@ -68,11 +68,19 @@ mark.todo{background:var(--flag-soft);color:var(--warn);border-radius:3px;paddin
 .set-actions{display:grid;justify-items:center;gap:8px;margin-top:16px}
 .set-actions .answered{margin:0}
 
-/* 左上角計時、退出全螢幕的提示列。計時疊在提示列與測試模式提示列上方（兩者文字置中，不會擋到） */
-.timer{position:fixed;top:4px;left:10px;z-index:45;font-size:1.1rem;font-weight:500;color:var(--ink);font-variant-numeric:tabular-nums;
+/* 右上角計時、退出全螢幕的提示列。計時疊在提示列與測試模式提示列上方（兩者文字置中，不會擋到） */
+.timer{position:fixed;top:4px;right:10px;z-index:45;font-size:1.1rem;font-weight:500;color:var(--ink);font-variant-numeric:tabular-nums;
   background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:3px 12px;pointer-events:none;box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .effort-hint{margin:0 0 4px;color:var(--muted)}
-.timer.low{color:var(--bad);border-color:var(--bad);font-weight:700}      /* 剩不到 5 分鐘 */
+.timer.low{background:var(--bad);color:#fff;border-color:var(--bad);font-weight:700}      /* 剩不到 5 分鐘：紅底白字 */
+/* 窄螢幕（含 Windows 縮放 125%、150%）：進度圓圈與工具列讓出計時器的位置，不互相遮住 */
+@media (max-width:1200px){
+  body.timed .progress{padding-inline:150px}
+  body.timed .taskbar{padding-right:176px}
+}
+/* 不在全螢幕時，頁面與工具列往下讓出提示列 */
+body.has-fsbar{padding-top:58px}
+body.has-fsbar .taskbar{top:42px}
 .fsbar{position:fixed;top:0;left:0;right:0;z-index:40;font:inherit;font-size:.9rem;font-weight:500;border:0;cursor:pointer;
   background:var(--flag);color:var(--flag-ink);padding:8px 16px;text-align:center}
 

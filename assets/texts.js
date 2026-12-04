@@ -48,16 +48,21 @@ const TEXT_PAGES = [
 - 每個題組有一篇文章與數道單選題。**文章和題幹可以畫重點：按住滑鼠拖曳選取文字，放開後就會標上螢光；切換到「橡皮擦」再拖曳一次即可擦掉。**
 - 同一個題組內可以自由作答與改答；再點一次已選的選項可以取消選取。不確定答案的題目可以留空。
 - 作答完一個題組，按「完成這個題組」並確認後，會請你評定剛才花了多少心力（1 到 9 分），接著進入下一個題組。**完成後不能再回到前面的題組。**
-- 正式題組的作答時間共 **{{TIME_LIMIT}} 分鐘**，每個題組建議作答約 {{SET_MINUTES}} 分鐘。畫面左上角會顯示剩餘時間，評定心力時暫停計時。時間到時，正在作答的題組會自動結束（已作答的內容會保留），之後的題組就不再作答。
+- 正式題組的作答時間共 **{{TIME_LIMIT}} 分鐘**，每個題組建議作答約 {{SET_MINUTES}} 分鐘。畫面右上角會顯示剩餘時間，評定心力時暫停計時。時間到時，正在作答的題組會自動結束（已作答的內容會保留），之後的題組就不再作答。
 - 正式作答前有一個練習題組，用來熟悉畫重點與心力評分，不計分。
 - 按下「開始」後畫面會切換為全螢幕。請盡量不要退出全螢幕或切換到其他視窗；作答期間請勿重新整理或關閉頁面。` }] },
   { page: "practice", name: "練習題組", fields: [
     { key: "practice_intro", label: "練習前的說明", rows: 4, def:
 `## 練習題組
 接下來是一個練習題組，請試著畫重點、作答，最後評定心力。練習不計分，作答內容不會被記錄。` },
-    { key: "practice_done", label: "練習結束後的說明", rows: 4, def:
+    { key: "practice_end", label: "練習結束頁", rows: 3, def:
 `## 練習結束
-接下來是正式題組，共 {{N_SETS}} 個，作答時間共 {{TIME_LIMIT}} 分鐘，按下「開始正式作答」後開始計時。每個題組完成後不能返回，請依自己的步調作答。` }] },
+您已完成練習題組。` },
+    { key: "formal_start", label: "正式開始頁", rows: 6, def:
+`## 正式作答
+- 正式題組共 **{{N_SETS}} 個**。
+- 作答時間共 **{{TIME_LIMIT}} 分鐘**，按下「開始正式作答」後開始計時，評定心力時暫停。
+- 每個題組完成後**不能返回**，請依自己的步調作答。` }] },
   { page: "confirm", name: "完成題組的確認視窗", fields: [
     { key: "confirm_blank", label: "還有題目未作答時", rows: 2, def: "還有 {{N}} 題未作答。完成這個題組後就不能再返回，確定要完成嗎？" },
     { key: "confirm_all", label: "全部都已作答時", rows: 2, def: "完成這個題組後就不能再返回，確定要完成嗎？" },
@@ -147,7 +152,8 @@ const PAGE_HTML = {
     </div><button class="btn center" type="submit">下一步</button></form>`,
   instructions: (T, V) => `<div class="stack"><div class="panel wide">${renderText(T.instructions, V)}</div><button class="btn center" type="button" data-next>開始</button></div>`,
   practice_intro: (T, V) => `<div class="stack"><div class="panel">${renderText(T.practice_intro, V)}</div><button class="btn center" type="button" data-next>開始練習</button></div>`,
-  practice_done: (T, V) => `<div class="stack"><div class="panel">${renderText(T.practice_done, V)}</div><button class="btn center" type="button" data-next>開始正式作答</button></div>`,
+  practice_end: (T, V) => `<div class="stack"><div class="panel">${renderText(T.practice_end, V)}</div><button class="btn center" type="button" data-next>下一步</button></div>`,
+  formal_start: (T, V) => `<div class="stack"><div class="panel">${renderText(T.formal_start, V)}</div><button class="btn center" type="button" data-next>開始正式作答</button></div>`,
   confirm: (T, V) => `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="cfmText"><div class="modal-box">
       <p id="cfmText">${renderTextInline(V.N ? T.confirm_blank : T.confirm_all, V)}</p>
       <div class="actions end"><button class="btn ghost" type="button" data-cancel>返回作答</button><button class="btn" type="button" data-ok>確定完成</button></div>
@@ -170,6 +176,11 @@ const PAGE_HTML = {
       ${fieldQ(4, renderTextInline(T.post_unclear, V), `<textarea name="fb_unclear" rows="3"></textarea>`)}
       ${fieldQ(5, renderTextInline(T.post_other, V), `<textarea name="fb_other" rows="2"></textarea>`)}
     </div><button class="btn center" type="submit">送出</button></form>`,
+  // 實體施測（?onsite=）的裝置提示：width＝畫面太窄、pointer＝沒有偵測到滑鼠或觸控板
+  device_onsite: (why, V) => `<div class="panel">${why === "width"
+    ? `<h2>畫面太窄</h2><p>請把平板轉成橫向；若仍看到這一頁，請調小瀏覽器的縮放比例（畫面寬度至少要 ${V.MIN_WIDTH}px）。調整好會自動繼續。</p>`
+    : `<h2>請接上鍵盤與觸控板</h2><p>沒有偵測到滑鼠或觸控板。接上後會自動繼續。</p><p class="muted center-text"><button class="linkbtn" type="button" data-force>施測人員：已接上，仍要繼續</button></p>`}</div>`,
+  next_person: '<p class="muted center-text" style="margin-top:14px"><button class="btn ghost small" type="button" data-nextperson>施測人員：換下一位受試者</button></p>',
   complete: (T, V, cfg) => `<div class="panel">${renderText(T.complete, V)}
       ${cfg.REWARD_FORM_URL ? `<p>${renderTextInline(T.reward, V)}<br><a href="${esc(cfg.REWARD_FORM_URL)}" target="_blank" rel="noopener">酬謝領取表單</a></p>` : ""}
       ${V.DEMO ? '<p class="muted">示範模式：資料存在這台電腦的瀏覽器，可到 <a href="admin.html">管理者頁</a>（密碼 demo）查看。</p>' : ""}</div>`,

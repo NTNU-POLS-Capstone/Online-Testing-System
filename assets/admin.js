@@ -779,7 +779,7 @@ function textPreview(page) {
     consent: () => PAGE_HTML.consent(T, V),
     background: () => PAGE_HTML.background(T, V, APP_CONFIG),
     instructions: () => PAGE_HTML.instructions(T, V),
-    practice: () => PAGE_HTML.practice_intro(T, V) + "<hr>" + PAGE_HTML.practice_done(T, V),
+    practice: () => PAGE_HTML.practice_intro(T, V) + "<hr>" + PAGE_HTML.practice_end(T, V) + "<hr>" + PAGE_HTML.formal_start(T, V),
     confirm: () => `<div class="modal-box" style="margin:0 auto"><p>${renderTextInline(T.confirm_blank, V)}</p><p class="muted">（以上為還有 2 題未作答時）</p><hr><p>${renderTextInline(T.confirm_all, V)}</p></div><hr>` + PAGE_HTML.time_up(T, V),
     effort: () => PAGE_HTML.effort(T, V),
     post: () => PAGE_HTML.post(T, V),

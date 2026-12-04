@@ -65,9 +65,12 @@
   const qs = new URLSearchParams(location.search);
   const TEST = !!CFG.TEST_KEY && qs.get("test") === CFG.TEST_KEY;
   const testBooklet = TEST ? qs.get("booklet") : null;
-  if (TEST) ssKey = SS_KEY + "_test";
+  /* ---------- 實體施測（?onsite=ONSITE_KEY）：允許平板、不記「已完成」、進度另外存；多人輪流用同一台裝置 ---------- */
+  const ONSITE = !!CFG.ONSITE_KEY && qs.get("onsite") === CFG.ONSITE_KEY;
+  if (TEST) ssKey += "_test";
+  if (ONSITE) ssKey += "_onsite";
   // ?reset=TEST_KEY：清除這台電腦的「已完成」紀錄與進度，回到一般的受試者網址（研究團隊用）
-  if (CFG.TEST_KEY && qs.get("reset") === CFG.TEST_KEY) { done.clear(); ss.clear(); ssKey = SS_KEY + "_test"; ss.clear(); location.replace(location.pathname); return; }
+  if (CFG.TEST_KEY && qs.get("reset") === CFG.TEST_KEY) { done.clear(); ["", "_test", "_onsite", "_test_onsite"].forEach(x => { ssKey = SS_KEY + x; ss.clear(); }); location.replace(location.pathname); return; }
   if (TEST) {
     const bar = document.createElement("div");
     bar.className = "testbar";
@@ -77,9 +80,9 @@
 
   /* ---------- 同一台電腦已完成過：不再作答 ----------
      研究者在試算表刪除這位受試者（Sessions 的那一列）後，這台電腦可以重新作答；查詢失敗（例如沒有網路）時仍視為已完成 */
-  const prev = TEST ? null : done.get();
+  const prev = TEST || ONSITE ? null : done.get();
   if (prev && prev.pid && await API.sessionExists(prev.pid).then(x => !x, () => false)) done.clear();
-  if (done.get() && !TEST) {
+  if (done.get() && !TEST && !ONSITE) {
     show(PAGE_HTML.already_done(T, V));
     app.querySelector("[data-reset]")?.addEventListener("click", () => { done.clear(); ss.clear(); location.reload(); });
     return;
@@ -89,6 +92,7 @@
      store：每個題組的作答、畫記、離開紀錄與累計時間。時間一律是「停留在該題組的累計時間」：
      rt_ms＝停留時間總和；log 裡的 t、離開的 at_ms 都以累計時間計。 */
   let S = ss.get();
+  if (S && S.stage === "done") { S = null; ss.clear(); }   // 舊版交卷後可能留下的進度
   // 同一個分頁先後開一般連結與測試連結（或換了指定題本）時，不接續另一種模式的進度
   if (S && (!!S.test !== TEST || (testBooklet && S.booklet && S.booklet !== testBooklet))) { S = null; ss.clear(); }
   let sets = S ? setsOf(S.booklet) : [];
@@ -96,7 +100,7 @@
   let visit = null;                                   // 目前題組頁：{ i, start(performance), st, practice }
   const away = { active: false, open: null, lastFs: -1e9, leaves: [], fsExits: 0, t0: 0 };
   const saveState = () => {
-    if (!S) return;
+    if (!S || S.stage === "done") return;              // 已交卷：離開頁面時不要把進度存回去
     if (visit && !visit.practice) {
       const s = store[visit.i];
       S.curActive = s.activeMs + (performance.now() - visit.start);
@@ -143,9 +147,12 @@
   const fsbar = document.getElementById("fsbar");
   fsbar.textContent = T.fullscreen_bar;
   fsbar.addEventListener("click", goFullscreen);
-  const updateFsBar = () => { fsbar.hidden = !(testing() && document.fullscreenEnabled && !document.fullscreenElement); };
+  const updateFsBar = () => {
+    fsbar.hidden = !(testing() && document.fullscreenEnabled && !document.fullscreenElement);
+    document.body.classList.toggle("has-fsbar", !fsbar.hidden);      // 版面往下讓出提示列的高度
+  };
 
-  /* ---------- 左上角計時：正式題組的累計作答時間（評定心力時暫停，練習不計）----------
+  /* ---------- 右上角計時：正式題組的累計作答時間（評定心力時暫停，練習不計）----------
      TIME_LIMIT_MIN > 0 時倒數剩餘時間；用完時正在作答的題組自動結束（visits 記 via: "timeout"），
      評定這個題組的心力後直接進入回饋問卷，後面的題組不作答。
      只計算題組頁開著的時間（確認視窗、切到其他視窗都算）；關掉頁面的時間計不到，會記在離開紀錄裡 */
@@ -158,6 +165,7 @@
     if (LIMIT_MS && visit && visit.timeUp && timeLeft() <= 0) visit.timeUp();
     const on = CFG.SHOW_TIMER && S && ["set", "effort"].includes(S.stage);
     timer.hidden = !on;
+    document.body.classList.toggle("timed", !!on);                   // 窄螢幕時版面讓出計時器的位置
     if (!on) return;
     if (LIMIT_MS) {
       const left = Math.max(0, timeLeft());
@@ -194,7 +202,22 @@
     const touchOnly = matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches;
     return !mobile && !iPadOS && !touchOnly && window.innerWidth >= CFG.MIN_WIDTH;
   };
+  // 實體施測：只看寬度與有沒有滑鼠／觸控板，不看是不是 Android；轉向或接上觸控板後自動繼續
+  async function onsiteCheck() {
+    let force = false, last = "";
+    for (;;) {
+      const why = window.innerWidth < CFG.MIN_WIDTH ? "width" : !force && !matchMedia("(any-pointer: fine)").matches ? "pointer" : "";
+      if (!why) return;
+      if (why !== last) {
+        show(PAGE_HTML.device_onsite(why, V));
+        app.querySelector("[data-force]")?.addEventListener("click", () => { force = true; });
+        last = why;
+      }
+      await new Promise(r => setTimeout(r, 300));
+    }
+  }
   async function deviceCheck() {
+    if (ONSITE) return onsiteCheck();
     if (isComputer()) return;
     show(PAGE_HTML.device(T, V, API.demo));
     if (API.demo) await nextClick("[data-next]");
@@ -353,7 +376,9 @@
     goFullscreen();
     await setPage(practice, { label: "練習題組", startNo: 1 });
     await effortPage("練習");
-    show(PAGE_HTML.practice_done(T, V));
+    show(PAGE_HTML.practice_end(T, V));
+    await nextClick("[data-next]");
+    show(PAGE_HTML.formal_start(T, V));
     await nextClick("[data-next]");
     S.stage = "set"; S.cur = 0; S.examStartWall = Date.now(); saveState();
   }
@@ -434,14 +459,15 @@
     const session = { ...(S.session || { pid: S.pid, booklet: S.booklet }), started_at: new Date(S.startWall).toISOString() };
     await API.complete(S.pid, patch, session).catch(() => API.complete(S.pid, patch, session)).catch(() => {});
     S.stage = "done"; ss.clear();
-    if (!TEST) done.set(S.pid);
+    if (!TEST && !ONSITE) done.set(S.pid);
     drawSteps();
-    show(PAGE_HTML.complete(T, V, CFG));
+    show(PAGE_HTML.complete(T, V, CFG) + (ONSITE ? PAGE_HTML.next_person : ""));
+    app.querySelector("[data-nextperson]")?.addEventListener("click", () => location.reload());
   }
 
   /* ---------- 重新整理後接續：中斷的這段時間記為一次離開（via: reload），不算作答時間 ---------- */
   async function resume() {
-    V = textVars(CFG, { DEMO: API.demo, N_SETS: sets.length });
+    if (sets.length) V = textVars(CFG, { DEMO: API.demo, N_SETS: sets.length });
     sendStart();                                         // 重新整理前背景資料沒送達時，接續時再送
     S.nReloads = (S.nReloads || 0) + 1;
     drawSteps();
@@ -478,9 +504,11 @@
     await consent(Date.now());
     await background();
   } else {
-    if (!isComputer() && !API.demo) { show(PAGE_HTML.device(T, V, false)); return; }
+    if (ONSITE) await onsiteCheck();
+    else if (!isComputer() && !API.demo) { show(PAGE_HTML.device(T, V, false)); return; }
     if (S.stage === "background") {      // 還在背景問卷：直接回到問卷（不需要全螢幕，不顯示接續頁）
-      S.nReloads = (S.nReloads || 0) + 1; saveState();
+      if (ONSITE) await resume();        // 多人共用：先確認是不是同一個人，避免下一位接到前一位的問卷
+      else { S.nReloads = (S.nReloads || 0) + 1; saveState(); }
       await background();
     } else await resume();
   }
