@@ -544,12 +544,12 @@ function analyse() {
     };
   });
   const included = people.filter(p => p.status === "completed" && !p.reasons.length);
-  // 試題分析：答對率 P、鑑別度 D（依題本總分取高低各 27%）
+  // 試題分析：答對率 P、鑑別度 D（依題本總分取高低各 33%）
   const rows = [];
   const bySetOrder = [...sets].sort((a, b) => String(a.booklet).localeCompare(String(b.booklet)) || (a.order || 0) - (b.order || 0));
   bySetOrder.forEach(set => {
     const grp = included.filter(p => p.booklet === set.booklet).sort((a, b) => b.score - a.score);
-    const g = grp.length >= 4 ? Math.max(1, Math.round(grp.length * 0.27)) : 0;
+    const g = grp.length >= 4 ? Math.max(1, Math.round(grp.length * 0.33)) : 0;
     const hi = new Set(grp.slice(0, g).map(p => p.pid)), lo = new Set(grp.slice(-g).map(p => p.pid));
     const rr = resp.filter(r => r.set_id === set.set_id && grp.some(p => p.pid === r.pid));
     const effort = rr.map(r => Number(r.effort)).filter(x => !isNaN(x) && x > 0);
@@ -613,7 +613,7 @@ function renderData() {
         ${dlItem("csvLong", "全部作答資料", "格式同分析用資料，但包含被排除與未完成者，最後一欄「納入分析」標記 1 或 0。")}
       </ul>
       <h3>試題分析</h3>
-      <p class="muted">答對率＝答對人數 ÷ 作答人數（留空算答錯）；鑑別度＝題本總分前 27% 與後 27% 的答對率差，納入人數少於 4 人時不計算；低於 0.2 以紅字標示。</p>
+      <p class="muted">答對率＝答對人數 ÷ 作答人數（留空算答錯）；鑑別度＝題本總分前 33% 與後 33% 的答對率差，納入人數少於 4 人時不計算；低於 0.2 以紅字標示。</p>
       <div class="tablebox"><table>
         <thead><tr><th>題本</th><th>題組</th><th>題號</th><th>答案</th><th>人數</th><th>答對率 P</th><th>鑑別度 D</th><th>留空率</th>${KEYS.map(k => `<th>選 ${k}</th>`).join("")}<th>題組平均心力</th><th>題組平均作答（秒）</th></tr></thead>
         <tbody>${A.rows.map(r => `<tr${r.active ? "" : ' class="excluded"'}><td>${esc(r.booklet)}</td><td>${esc(r.set_id)}</td><td class="n">${r.no}</td><td>${r.answer}</td><td class="n">${r.N}</td>
