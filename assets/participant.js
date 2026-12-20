@@ -59,7 +59,16 @@
   const practice = content.sets.find(s => String(s.booklet) === PRACTICE_BOOKLET && s.active !== false) || DEFAULT_PRACTICE;
   const formal = content.sets.filter(s => String(s.booklet) !== PRACTICE_BOOKLET);
   const setsOf = b => formal.filter(s => String(s.booklet) === String(b)).sort((x, y) => (x.order || 0) - (y.order || 0));
-  let V = textVars(CFG, { DEMO: API.demo, N_SETS: setsOf(formal[0]?.booklet).length || "" });
+  // 題組順序：分派題本時（SHUFFLE_SETS）為每位受試者打亂一次，存在 S.order（set_id），重新整理後照同一個順序
+  const orderedSets = (b, order) => {
+    const all = setsOf(b);
+    if (!Array.isArray(order)) return all;
+    const list = order.map(id => all.find(s => s.set_id === id)).filter(Boolean);
+    return list.concat(all.filter(s => !list.includes(s)));      // 作答期間管理者新增的題組放到最後
+  };
+  const shuffle = a => { for (let k = a.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [a[k], a[j]] = [a[j], a[k]]; } return a; };
+  const varsFor = list => textVars(CFG, { DEMO: API.demo, N_SETS: list.length || "", ITEMS_RANGE: itemsRange(list) });
+  let V = varsFor(setsOf(formal[0]?.booklet));
 
   /* ---------- 測試模式（?test=TEST_KEY）：不擋重複作答、不記「已完成」、資料標記為測試；可用 &booklet= 指定題本 ---------- */
   const qs = new URLSearchParams(location.search);
@@ -95,9 +104,11 @@
   if (S && S.stage === "done") { S = null; ss.clear(); }   // 舊版交卷後可能留下的進度
   // 同一個分頁先後開一般連結與測試連結（或換了指定題本）時，不接續另一種模式的進度
   if (S && (!!S.test !== TEST || (testBooklet && S.booklet && S.booklet !== testBooklet))) { S = null; ss.clear(); }
-  let sets = S ? setsOf(S.booklet) : [];
+  let sets = S ? orderedSets(S.booklet, S.order) : [];
   let store = S ? S.store : [];
   let visit = null;                                   // 目前題組頁：{ i, start(performance), st, practice }
+  let effortClock = null;                             // 正式題組的心力評定頁：{ start(performance), base }
+  const effortMs = () => effortClock ? effortClock.base + performance.now() - effortClock.start : (S && S.effortMs) || 0;
   const away = { active: false, open: null, lastFs: -1e9, leaves: [], fsExits: 0, t0: 0 };
   const saveState = () => {
     if (!S || S.stage === "done") return;              // 已交卷：離開頁面時不要把進度存回去
@@ -107,12 +118,13 @@
       s.runs = visit.st.runs;
       S.openLeave = away.open ? { via: away.open.via, at_ms: Math.round(away.open.start - away.t0), wall: Date.now() - (performance.now() - away.open.start) } : null;
     }
+    if (effortClock) S.effortMs = effortMs();
     S.store = store; S.savedAt = Date.now();
     ss.set(S);
   };
   window.addEventListener("pagehide", saveState);
   document.addEventListener("visibilitychange", () => { if (document.hidden) saveState(); });
-  setInterval(() => { if (visit && !visit.practice) saveState(); }, 2000);
+  setInterval(() => { if ((visit && !visit.practice) || effortClock) saveState(); }, 2000);
   // 作答期間離開頁面前提醒（瀏覽器多半只顯示固定的提醒文字）
   window.addEventListener("beforeunload", e => { if (S && S.stage !== "done") { e.preventDefault(); e.returnValue = T.leave_warning; } });
 
@@ -152,15 +164,22 @@
     document.body.classList.toggle("has-fsbar", !fsbar.hidden);      // 版面往下讓出提示列的高度
   };
 
-  /* ---------- 右上角計時：正式題組的累計作答時間（評定心力時暫停，練習不計）----------
+  /* ---------- 右上角計時：正式題組的累計作答時間（含評定心力的時間，練習不計）----------
      TIME_LIMIT_MIN > 0 時倒數剩餘時間；用完時正在作答的題組自動結束（visits 記 via: "timeout"），
      評定這個題組的心力後直接進入回饋問卷，後面的題組不作答。
-     只計算題組頁開著的時間（確認視窗、切到其他視窗都算）；關掉頁面的時間計不到，會記在離開紀錄裡 */
+     只計算題組頁與心力評定頁開著的時間（確認視窗、切到其他視窗都算）；關掉頁面的時間計不到，會記在離開紀錄裡。
+     時間若在評定心力時用完，評完後顯示 time_up_effort，直接進入回饋問卷 */
   const LIMIT_MS = Math.max(0, Number(CFG.TIME_LIMIT_MIN) || 0) * 60000;
   const timer = document.getElementById("timer");
   const fmt = ms => { const t = Math.floor(ms / 1000); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; };
-  const usedMs = () => store.reduce((a, s) => a + s.activeMs, 0) + (visit && !visit.practice ? performance.now() - visit.start : 0);
+  const usedMs = () => store.reduce((a, s) => a + s.activeMs, 0) + (visit && !visit.practice ? performance.now() - visit.start : 0) + effortMs();
   const timeLeft = () => LIMIT_MS - usedMs();
+  let timerTxt = "";
+  const setTimer = (lbl, val) => {
+    if (lbl + val === timerTxt) return;
+    timerTxt = lbl + val;
+    timer.innerHTML = `<span class="t-lbl">${lbl}</span><span class="t-val">${val}</span>`;
+  };
   const tick = () => {
     if (LIMIT_MS && visit && visit.timeUp && timeLeft() <= 0) visit.timeUp();
     const on = CFG.SHOW_TIMER && S && ["set", "effort"].includes(S.stage);
@@ -169,9 +188,10 @@
     if (!on) return;
     if (LIMIT_MS) {
       const left = Math.max(0, timeLeft());
-      timer.textContent = `剩餘時間 ${fmt(left + 999)}`;         // 無條件進位到秒：剛開始顯示 60:00，最後一秒顯示 0:01
-      timer.classList.toggle("low", left < 5 * 60000);
-    } else timer.textContent = `已用時間 ${fmt(usedMs())}`;
+      setTimer("剩餘時間", fmt(left + 999));                       // 無條件進位到秒：剛開始顯示 60:00，最後一秒顯示 0:01
+      timer.classList.toggle("warn", left < 10 * 60000 && left >= 5 * 60000);   // 剩 10 分鐘：橘色
+      timer.classList.toggle("low", left < 5 * 60000);                          // 剩 5 分鐘：紅底白字
+    } else setTimer("已用時間", fmt(usedMs()));
   };
   setInterval(tick, 250);
 
@@ -270,10 +290,13 @@
       return new Promise(() => {});
     }
     sets = setsOf(booklet);
+    if (CFG.SHUFFLE_SETS) shuffle(sets);
+    S.order = sets.map(s => s.set_id);
+    answers.bg_extra = { ...(answers.bg_extra || {}), "題組順序": S.order.join("、") };   // 受試者.csv 會展開成一欄
     store = sets.map(() => ({ responses: {}, ansLog: [], hlLog: [], runs: [], leaves: [], fsExits: 0, visits: [], activeMs: 0, firstRtMs: null, effort: null, effortRtMs: null, uploaded: false, confirmed: false }));
     Object.assign(S, { booklet, stage: "instructions", store });
     delete S.draft.background;
-    V = textVars(CFG, { DEMO: API.demo, N_SETS: sets.length });
+    V = varsFor(sets);
     saveState();
     S.session = { pid: S.pid, booklet, ...answers, ...(TEST ? { is_test: true } : {}), user_agent: navigator.userAgent, screen: `${screen.width}x${screen.height}` };
     saveState();
@@ -368,10 +391,12 @@
     });
   }
 
-  async function effortPage(label) {
+  async function effortPage(label, formal = false) {
     show(PAGE_HTML.effort(T, { ...V, LABEL: label }));
     const shown = performance.now();
+    if (formal) effortClock = { start: shown, base: S.effortMs || 0 };   // 正式題組：評定心力的時間也計入作答時間
     const ans = await formSubmit(app.querySelector("form"));
+    if (formal) { S.effortMs = effortMs(); effortClock = null; }
     return { effort: Number(ans.effort), rt: Math.round(performance.now() - shown) };
   }
 
@@ -419,12 +444,16 @@
       const i = S.cur, s = store[i], set = sets[i];
       drawSteps();
       if (S.stage === "set") {
-        if (LIMIT_MS && timeLeft() <= 0) { S.timedOut = true; break; }   // 時間已經用完（例如上一題組剛好用完）
+        if (LIMIT_MS && timeLeft() <= 0) {               // 時間在評定上一題組的心力時用完
+          S.timedOut = true; saveState();
+          show(PAGE_HTML.time_up_effort(T, V)); await nextClick("[data-next]");
+          break;
+        }
         await setPage(set, { i, startNo: startNoFor(set, sets) });
         S.stage = "effort"; saveState(); drawSteps();
         if (S.timedOut) { show(PAGE_HTML.time_up(T, V)); await nextClick("[data-next]"); }
       }
-      const { effort, rt } = await effortPage("");
+      const { effort, rt } = await effortPage("", true);
       s.effort = effort; s.effortRtMs = rt;
       upload(i);
       // 時間到：評完這個題組的心力就結束正式作答，後面的題組不作答（沒有作答紀錄）
@@ -458,7 +487,9 @@
       .map(f => f.fn === API.submitSet ? "題組 " + f.args[0].set_id : "其他");
     const patch = {
       total_ms: Date.now() - S.startWall, copy_attempts: S.copyN || 0, n_reloads: S.nReloads || 0,
-      save_failed: lost.join("、"), ...(S.post || {})
+      save_failed: lost.join("、"), ...(S.post || {}),
+      // 作答時間用完（含在評定心力時用完、沒有 timeout 紀錄的情形）記在 bg_extra，管理者頁標「時間到」
+      ...(S.timedOut ? { bg_extra: { ...((S.session || {}).bg_extra || {}), "作答時間到": "是" } } : {})
     };
     // 交卷紀錄本身也失敗時，這位受試者會停在「未完成」，同樣不會納入分析
     // 一併附上背景資料：後端找不到這位受試者（背景資料始終沒送達）時，用它補建一列
@@ -473,7 +504,7 @@
 
   /* ---------- 重新整理後接續：中斷的這段時間記為一次離開（via: reload），不算作答時間 ---------- */
   async function resume() {
-    if (sets.length) V = textVars(CFG, { DEMO: API.demo, N_SETS: sets.length });
+    if (sets.length) V = varsFor(sets);
     sendStart();                                         // 重新整理前背景資料沒送達時，接續時再送
     S.nReloads = (S.nReloads || 0) + 1;
     drawSteps();

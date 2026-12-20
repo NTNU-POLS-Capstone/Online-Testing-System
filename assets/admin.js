@@ -540,6 +540,7 @@ function analyse() {
       nItems: rs.reduce((a, r) => a + (Number(r.n_items) || 0), 0),
       setMs: rs.reduce((a, r) => a + (Number(r.rt_ms) || 0), 0),
       timedOut: rs.some(r => (Array.isArray(r.visits) ? r.visits : []).some(v => v && v.via === "timeout"))   // 作答時間用完
+        || (s.bg_extra || {})["作答時間到"] === "是"
     };
   });
   const included = people.filter(p => p.status === "completed" && !p.reasons.length);
@@ -653,7 +654,7 @@ function renderData() {
   // 管理者新增的背景題目（存在 bg_extra），以題目文字當欄名；已刪除但有資料的題目也保留
   const plain = t => String(t || "").replace(/__|\*\*/g, "").replace(/\{\{YEARS\}\}/g, YEARS_TXT);
   const extraQs = curQs().filter(q => !BG_COLUMNS.includes(q.id));
-  A.people.forEach(p => Object.keys(p.bg_extra || {}).forEach(id => { if (!extraQs.some(q => q.id === id)) extraQs.push({ id, label: id }); }));
+  A.people.forEach(p => Object.keys(p.bg_extra || {}).forEach(id => { if (id !== "作答時間到" && !extraQs.some(q => q.id === id)) extraQs.push({ id, label: id }); }));   // 作答時間到已有固定欄
   $("#csvPeople").addEventListener("click", () => download("受試者.csv",
     [["受試者", "題本", "狀態", "開始時間", "完成時間", "總時間毫秒", "得分", "題數", "學測年度", "重考", "看過試題", "國文家教", "國文級距", "年級", "中文母語", ...extraQs.map(q => plain(q.label)),
       "離開次數", "離開毫秒", "退出全螢幕", "複製嘗試", "重新整理次數", "作答時間到", "獨立作答自評", "作答時間是否足夠", "是否想回到前面", "操作不清楚之處", "其他意見", "排除原因", "未能儲存的資料", "裝置", "螢幕"],
@@ -687,7 +688,7 @@ function renderTexts() {
           <div class="actions"><button class="btn ghost small" type="button" id="addQ">新增題目</button>
             <button class="btn ghost small" type="button" id="resetQ" ${"bg_questions" in S.texts ? "" : "disabled"}>還原預設題目</button></div>` : ""}
         <p class="hint">格式：空一行分段；「# 」大標題、「## 」小標題；每行以「- 」開頭為條列；<code>**粗體**</code>、<code>__底線__</code>；
-          <code>{{YEARS}}</code>＝${esc(YEARS_TXT)}、<code>{{SET_MINUTES}}</code>＝${esc(APP_CONFIG.SET_MINUTES_HINT || "")}、<code>{{N_SETS}}</code>＝題組數、<code>{{N}}</code>＝未作答題數（只用在確認視窗）。
+          <code>{{YEARS}}</code>＝${esc(YEARS_TXT)}、<code>{{SET_MINUTES}}</code>＝${esc(APP_CONFIG.SET_MINUTES_HINT || "")}、<code>{{TIME_LIMIT}}</code>＝${esc(String(APP_CONFIG.TIME_LIMIT_MIN || ""))}（作答時間，分鐘）、<code>{{N_SETS}}</code>＝題組數、<code>{{ITEMS_RANGE}}</code>＝每個題組的題數（如 1 至 3）、<code>{{N}}</code>＝未作答題數（只用在確認視窗）。
           <code>【待填：…】</code> 會以醒目底色標示。</p>
       </div>
       <div class="preview"><div class="cap"><span>受試者看到的畫面</span></div><div class="frame" id="textPreview"></div></div>
@@ -774,14 +775,15 @@ function textPreview(page) {
   const T = { ...DEFAULT_TEXTS, ...S.texts };
   const nSets = Math.max(0, ...[...new Set(S.sets.map(s => String(s.booklet)))].filter(b => b !== PRACTICE_BOOKLET)
     .map(b => S.sets.filter(s => String(s.booklet) === b && s.active !== false).length));
-  const V = textVars(APP_CONFIG, { N_SETS: nSets, N: 2 });
+  const formalSets = S.sets.filter(s => String(s.booklet) !== PRACTICE_BOOKLET && s.active !== false);
+  const V = textVars(APP_CONFIG, { N_SETS: nSets, ITEMS_RANGE: itemsRange(formalSets), N: 2 });
   const html = {
     device: () => PAGE_HTML.device(T, V, false) + "<hr>" + PAGE_HTML.device_narrow(T, V),
     consent: () => PAGE_HTML.consent(T, V),
     background: () => PAGE_HTML.background(T, V, APP_CONFIG),
     instructions: () => PAGE_HTML.instructions(T, V),
     practice: () => PAGE_HTML.practice_intro(T, V) + "<hr>" + PAGE_HTML.practice_end(T, V) + "<hr>" + PAGE_HTML.formal_start(T, V),
-    confirm: () => `<div class="modal-box" style="margin:0 auto"><p>${renderTextInline(T.confirm_blank, V)}</p><p class="muted">（以上為還有 2 題未作答時）</p><hr><p>${renderTextInline(T.confirm_all, V)}</p></div><hr>` + PAGE_HTML.time_up(T, V),
+    confirm: () => `<div class="modal-box" style="margin:0 auto"><p>${renderTextInline(T.confirm_blank, V)}</p><p class="muted">（以上為還有 2 題未作答時）</p><hr><p>${renderTextInline(T.confirm_all, V)}</p></div><hr>` + PAGE_HTML.time_up(T, V) + "<hr>" + PAGE_HTML.time_up_effort(T, V),
     effort: () => PAGE_HTML.effort(T, V),
     post: () => PAGE_HTML.post(T, V),
     complete: () => PAGE_HTML.complete(T, V, APP_CONFIG),
