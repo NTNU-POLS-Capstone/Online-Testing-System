@@ -199,10 +199,7 @@ const PAGE_HTML = {
   complete: (T, V, cfg) => `<div class="panel">${renderText(T.complete, V)}
       ${cfg.REWARD_FORM_URL ? `<p>${renderTextInline(T.reward, V)}<br><a href="${esc(cfg.REWARD_FORM_URL)}" target="_blank" rel="noopener">酬謝領取表單</a></p>` : ""}
       ${V.DEMO ? '<p class="muted">示範模式：資料存在這台電腦的瀏覽器，可到 <a href="admin.html">管理者頁</a>（密碼 demo）查看。</p>' : ""}</div>`,
-  already_done: (T, V, staff = false) => `<div class="panel">${renderText(T.already_done, V)}${V.DEMO ? '<p class="muted">示範模式：<button class="btn ghost small" type="button" data-reset>清除這台電腦的作答紀錄</button></p>' : ""}${staff ? `
-    <p class="muted center-text" style="margin-top:14px"><button class="linkbtn" type="button" data-staff>施測人員：這是現場多人共用的裝置</button></p>
-    <form data-staffform hidden class="center-text" style="margin-top:10px"><label>現場施測代碼 <input type="text" autocomplete="off" autocapitalize="off" spellcheck="false" style="width:10em"></label>
-      <button class="btn small" type="submit">設為共用裝置</button><p class="err muted" hidden style="color:var(--bad)">代碼不正確</p></form>` : ""}</div>`,
+  already_done: (T, V) => `<div class="panel">${renderText(T.already_done, V)}${V.DEMO ? '<p class="muted">示範模式：<button class="btn ghost small" type="button" data-reset>清除這台電腦的作答紀錄</button></p>' : ""}</div>`,
   resume: (T, V) => `<div class="stack"><div class="panel">${renderText(T.resume, V)}</div><button class="btn center" type="button" data-next>繼續作答</button><p class="muted center-text"><button class="linkbtn" type="button" data-restart>不是你開始的作答？從頭開始</button></p></div>`
 };
 /* 背景問卷一題的作答欄：複選題的勾選框不設 name，選到的值以「、」串起來放在同名的隱藏欄位 */

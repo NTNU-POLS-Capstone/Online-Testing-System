@@ -74,17 +74,23 @@
   const qs = new URLSearchParams(location.search);
   const TEST = !!CFG.TEST_KEY && qs.get("test") === CFG.TEST_KEY;
   const testBooklet = TEST ? qs.get("booklet") : null;
-  /* ---------- 實體施測（?onsite=ONSITE_KEY）：允許平板、不記「已完成」、進度另外存；多人輪流用同一台裝置 ---------- */
+  /* ---------- 實體施測（?onsite=代碼，比對 ONSITE_KEY_SHA256）：允許平板、不記「已完成」、進度另外存；多人輪流用同一台裝置 ---------- */
   // 開過一次實體施測連結的裝置會記住（共用裝置）：之後即使網址少了 ?onsite=（書籤、分頁還原、重新輸入網址）仍是實體施測。
-  // 網址加 ?onsite=off 取消。已被「已完成」擋下時，施測人員也可以在那一頁輸入 ONSITE_KEY 設定
+  // 網址加 ?onsite=off 取消。裝置上記的是代碼的雜湊，設定檔換了代碼，舊的共用裝置就失效
   const ONSITE_DEV = "nstc_onsite_device";
+  const KEY_HASH = CFG.ONSITE_KEY_SHA256 || "";
+  const sha256 = async s => {
+    try { return [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, "0")).join(""); }
+    catch (e) { return ""; }
+  };
   const qOnsite = qs.get("onsite");
+  const keyOk = !!KEY_HASH && !!qOnsite && qOnsite !== "off" && (await sha256(qOnsite)) === KEY_HASH;
   try {
     if (qOnsite === "off") localStorage.removeItem(ONSITE_DEV);
-    else if (CFG.ONSITE_KEY && qOnsite === CFG.ONSITE_KEY) localStorage.setItem(ONSITE_DEV, "1");
+    else if (keyOk) localStorage.setItem(ONSITE_DEV, KEY_HASH);
   } catch (e) {}
-  const onsiteDevice = () => { try { return localStorage.getItem(ONSITE_DEV) === "1"; } catch (e) { return false; } };
-  const ONSITE = !!CFG.ONSITE_KEY && (qOnsite === CFG.ONSITE_KEY || (qOnsite !== "off" && onsiteDevice()));
+  const onsiteDevice = () => { try { return !!KEY_HASH && localStorage.getItem(ONSITE_DEV) === KEY_HASH; } catch (e) { return false; } };
+  const ONSITE = keyOk || (qOnsite !== "off" && onsiteDevice());
   if (TEST) ssKey += "_test";
   if (ONSITE) ssKey += "_onsite";
   // ?reset=TEST_KEY：清除這台電腦的「已完成」紀錄與進度，回到一般的受試者網址（研究團隊用）
@@ -101,17 +107,8 @@
   const prev = TEST || ONSITE ? null : done.get();
   if (prev && prev.pid && await API.sessionExists(prev.pid).then(x => !x, () => false)) done.clear();
   if (done.get() && !TEST && !ONSITE) {
-    show(PAGE_HTML.already_done(T, V, !!CFG.ONSITE_KEY));
+    show(PAGE_HTML.already_done(T, V));
     app.querySelector("[data-reset]")?.addEventListener("click", () => { done.clear(); ss.clear(); location.reload(); });
-    // 施測人員：把這台設成現場共用裝置（輸入 ONSITE_KEY），之後每位受試者都可以作答
-    const staff = app.querySelector("[data-staff]"), sf = app.querySelector("[data-staffform]");
-    staff?.addEventListener("click", () => { sf.hidden = false; staff.hidden = true; sf.querySelector("input").focus(); });
-    sf?.addEventListener("submit", e => {
-      e.preventDefault();
-      if (sf.querySelector("input").value.trim() !== CFG.ONSITE_KEY) { sf.querySelector(".err").hidden = false; return; }
-      try { localStorage.setItem(ONSITE_DEV, "1"); } catch (err) {}
-      location.replace(location.pathname + "?onsite=" + encodeURIComponent(CFG.ONSITE_KEY));
-    });
     return;
   }
 
