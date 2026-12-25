@@ -193,10 +193,8 @@ const PAGE_HTML = {
       ${fieldQ(4, renderTextInline(T.post_unclear, V), `<textarea name="fb_unclear" rows="3"></textarea>`)}
       ${fieldQ(5, renderTextInline(T.post_other, V), `<textarea name="fb_other" rows="2"></textarea>`)}
     </div><button class="btn center" type="submit">送出</button></form>`,
-  // 實體施測（?onsite=）的裝置提示：width＝畫面太窄、pointer＝沒有偵測到滑鼠或觸控板
-  device_onsite: (why, V) => `<div class="panel">${why === "width"
-    ? `<h2>畫面太窄</h2><p>請把平板轉成橫向；若仍看到這一頁，請調小瀏覽器的縮放比例（畫面寬度至少要 ${V.MIN_WIDTH}px）。調整好會自動繼續。</p>`
-    : `<h2>請接上鍵盤與觸控板</h2><p>沒有偵測到滑鼠或觸控板。接上後會自動繼續。</p><p class="muted center-text"><button class="linkbtn" type="button" data-force>施測人員：已接上，仍要繼續</button></p>`}</div>`,
+  // 實體施測（?onsite=）畫面太窄時的提示
+  device_onsite: (why, V) => `<div class="panel"><h2>畫面太窄</h2><p>請把平板轉成橫向；若仍看到這一頁，請調小瀏覽器的縮放比例（畫面寬度至少要 ${V.MIN_WIDTH}px）。調整好會自動繼續。</p></div>`,
   next_person: '<p class="muted center-text" style="margin-top:14px"><button class="btn ghost small" type="button" data-nextperson>施測人員：換下一位受試者</button></p>',
   complete: (T, V, cfg) => `<div class="panel">${renderText(T.complete, V)}
       ${cfg.REWARD_FORM_URL ? `<p>${renderTextInline(T.reward, V)}<br><a href="${esc(cfg.REWARD_FORM_URL)}" target="_blank" rel="noopener">酬謝領取表單</a></p>` : ""}

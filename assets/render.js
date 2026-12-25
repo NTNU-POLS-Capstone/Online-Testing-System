@@ -110,6 +110,7 @@ function renderSet(set, { idx = 0, total = 1, startNo = 1, showSource = false, l
         <button type="button" class="tool" data-mode="erase" aria-pressed="false">橡皮擦</button>
         <button type="button" class="tool" data-mode="clear" aria-pressed="false">清除全部畫記</button>
       </div>
+      <span class="touch-hint">用手指在文字上<b>左右劃過</b>即可畫重點</span>
     </div>
     <div class="paper" style="font-size:${size}px">
       ${showSource && set.source ? `<p class="src">${esc(set.source)}</p>` : ""}
@@ -157,6 +158,50 @@ function attachHighlighter(screen, t0 = performance.now(), prev = null) {
   };
   root.addEventListener("mouseup", apply);
   root.addEventListener("touchend", () => setTimeout(apply, 0));
+
+  /* 觸控（平板、觸控螢幕）：不用長按選取（長按會叫出瀏覽器的複製選單），改成手指在文字上左右劃過就畫重點／擦掉。
+     .hl-zone 設 touch-action: pan-y：上下滑照常捲動頁面；先左右移動才算畫記，之後可以往下劃到下一行。
+     觸控模式下文字不能選取，也就不會出現複製選單 */
+  const touchMode = () => screen.classList.add("touch-mode");
+  if (matchMedia("(pointer: coarse)").matches) touchMode();
+  const zoneChars = {};
+  root.querySelectorAll(".hl-zone .ch").forEach(s => (zoneChars[s.dataset.z] = zoneChars[s.dataset.z] || []).push(s));
+  const chAt = (x, y) => { const el = document.elementFromPoint(x, y); return el && el.closest ? el.closest(".hl-zone .ch") : null; };
+  let drag = null;
+  const inRange = () => { const lo = Math.min(drag.a, drag.b), hi = Math.max(drag.a, drag.b); return zoneChars[drag.z].filter(s => +s.dataset.i >= lo && +s.dataset.i <= hi); };
+  const clearPre = () => root.querySelectorAll(".ch.pre").forEach(s => s.classList.remove("pre", "pre-pen", "pre-erase"));
+  root.addEventListener("pointerdown", e => {
+    if (e.pointerType === "mouse") return;
+    touchMode();
+    const c = chAt(e.clientX, e.clientY);
+    drag = c ? { id: e.pointerId, z: c.dataset.z, a: +c.dataset.i, b: +c.dataset.i, x: e.clientX, y: e.clientY, on: false } : null;
+  });
+  root.addEventListener("pointermove", e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag.on) {
+      const dx = Math.abs(e.clientX - drag.x), dy = Math.abs(e.clientY - drag.y);
+      if (dx < 8 || dx < dy) return;                     // 還像是點一下或上下捲動
+      drag.on = true;
+    }
+    const c = chAt(e.clientX, e.clientY);
+    if (c && c.dataset.z === drag.z) drag.b = +c.dataset.i;   // 只在同一段文字內延伸
+    clearPre();
+    inRange().forEach(s => s.classList.add("pre", st.mode === "pen" ? "pre-pen" : "pre-erase"));
+  });
+  const endDrag = commit => e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    clearPre();
+    if (commit && drag.on) {
+      const hit = inRange();
+      hit.forEach(s => s.classList.toggle("hl", st.mode === "pen"));
+      st.hlLog.push({ t: Math.round(performance.now() - t0), action: st.mode, zone: drag.z, text: hit.map(s => s.textContent).join(""), via: "touch" });
+      snapshot();
+    }
+    drag = null;
+  };
+  root.addEventListener("pointerup", endDrag(true));
+  root.addEventListener("pointercancel", endDrag(false));     // 瀏覽器接手捲動時
+
   if (prev && prev.runs && prev.runs.length) {
     root.querySelectorAll(".hl-zone .ch").forEach(s => {
       const i = +s.dataset.i;

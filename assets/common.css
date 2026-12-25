@@ -151,7 +151,14 @@ body.has-fsbar .taskbar{top:42px}
 .vh{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);border:0}
 .paper .ch.hl{background:#fde68a;color:#111}
 @media (max-width:700px){.paper{padding:1.4em 1.2em 1.8em}}
-.hl-zone{user-select:text;-webkit-user-select:text}
+.hl-zone{user-select:text;-webkit-user-select:text;touch-action:pan-y}
+/* 觸控：文字不能選取（不會出現複製選單），改用左右劃過畫重點；劃的時候先以淡色預覽 */
+.set-screen.touch-mode .hl-zone{user-select:none;-webkit-user-select:none}
+.set-screen.touch-mode{-webkit-touch-callout:none}
+.ch.pre-pen{background:color-mix(in srgb,var(--mark) 60%,transparent)}
+.ch.pre-erase{background:#e5e7eb;text-decoration:line-through}
+.touch-hint{display:none;font-size:.85rem;color:var(--muted)}
+.set-screen.touch-mode .touch-hint{display:inline}
 .ch.hl{background:var(--mark);color:var(--mark-ink)}
 .set-screen .taskbar{max-width:calc(42.5em*17/15 + 6em*17/15);margin-left:auto;margin-right:auto}
 

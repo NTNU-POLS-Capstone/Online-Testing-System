@@ -130,9 +130,13 @@
 
   /* ---------- 監測：複製、離開視窗、全螢幕（只在正式題組頁計算離開）---------- */
   const testing = () => S && ["practice", "set", "effort"].includes(S.stage);
+  // 觸控長按會觸發 contextmenu：一樣擋下選單，但不算複製嘗試（平板上長按多半是想畫重點）
+  let lastPointer = "mouse";
+  document.addEventListener("pointerdown", e => { lastPointer = e.pointerType; }, true);
   ["copy", "cut", "contextmenu"].forEach(ev => document.addEventListener(ev, e => {
     if (!testing()) return;
     e.preventDefault();
+    if (ev === "contextmenu" && lastPointer !== "mouse") return;
     S.copyN = (S.copyN || 0) + 1;
   }));
   // 切換全螢幕後 1.5 秒內的失焦不計
@@ -223,19 +227,11 @@
     const touchOnly = matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches;
     return !mobile && !iPadOS && !touchOnly;
   };
-  // 實體施測：只看寬度與有沒有滑鼠／觸控板，不看是不是 Android；轉向或接上觸控板後自動繼續
+  // 實體施測：只看畫面寬度，不看是不是 Android、有沒有滑鼠（觸控可以畫重點）；轉成橫向後自動繼續
   async function onsiteCheck() {
-    let force = false, last = "";
-    for (;;) {
-      const why = !wideEnough() ? "width" : !force && !matchMedia("(any-pointer: fine)").matches ? "pointer" : "";
-      if (!why) return;
-      if (why !== last) {
-        show(PAGE_HTML.device_onsite(why, V));
-        app.querySelector("[data-force]")?.addEventListener("click", () => { force = true; });
-        last = why;
-      }
-      await new Promise(r => setTimeout(r, 300));
-    }
+    if (wideEnough()) return;
+    show(PAGE_HTML.device_onsite("width", V));
+    while (!wideEnough()) await new Promise(r => setTimeout(r, 300));
   }
   async function deviceCheck() {
     if (ONSITE) return onsiteCheck();
