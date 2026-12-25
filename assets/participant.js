@@ -91,6 +91,11 @@
   } catch (e) {}
   const onsiteDevice = () => { try { return !!KEY_HASH && localStorage.getItem(ONSITE_DEV) === KEY_HASH; } catch (e) { return false; } };
   const ONSITE = keyOk || (qOnsite !== "off" && onsiteDevice());
+  // 網址列拿掉 ?onsite=…：設定一次後網址就只剩一般網址，受試者看不到代碼；之後重新整理、換下一位都用一般網址
+  if (qOnsite != null) {
+    const u = new URL(location.href); u.searchParams.delete("onsite");
+    try { history.replaceState(null, "", u.pathname + u.search + u.hash); } catch (e) {}
+  }
   if (TEST) ssKey += "_test";
   if (ONSITE) ssKey += "_onsite";
   // ?reset=TEST_KEY：清除這台電腦的「已完成」紀錄與進度，回到一般的受試者網址（研究團隊用）
