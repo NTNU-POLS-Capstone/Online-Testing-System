@@ -688,7 +688,7 @@ function renderTexts() {
           <div class="actions"><button class="btn ghost small" type="button" id="addQ">新增題目</button>
             <button class="btn ghost small" type="button" id="resetQ" ${"bg_questions" in S.texts ? "" : "disabled"}>還原預設題目</button></div>` : ""}
         <p class="hint">格式：空一行分段；「# 」大標題、「## 」小標題；每行以「- 」開頭為條列；<code>**粗體**</code>、<code>__底線__</code>；
-          <code>{{YEARS}}</code>＝${esc(YEARS_TXT)}、<code>{{SET_MINUTES}}</code>＝${esc(APP_CONFIG.SET_MINUTES_HINT || "")}、<code>{{TIME_LIMIT}}</code>＝${esc(String(APP_CONFIG.TIME_LIMIT_MIN || ""))}（作答時間，分鐘）、<code>{{N_SETS}}</code>＝題組數、<code>{{ITEMS_RANGE}}</code>＝每個題組的題數（如 1 至 3）、<code>{{N}}</code>＝未作答題數（只用在確認視窗）。
+          <code>{{YEARS}}</code>＝${esc(YEARS_TXT)}、<code>{{SET_MINUTES}}</code>＝${esc(APP_CONFIG.SET_MINUTES_HINT || "")}、<code>{{TIME_LIMIT}}</code>＝${esc(String(APP_CONFIG.TIME_LIMIT_MIN || ""))}（作答時間，分鐘）、<code>{{N_SETS}}</code>＝題組數、<code>{{ITEMS_RANGE}}</code>＝每個題組的題數（如 1 至 3）、<code>{{DEVICE}}</code>＝依受試者裝置代入「電腦」或「平板」、<code>{{N}}</code>＝未作答題數（只用在確認視窗）。
           <code>【待填：…】</code> 會以醒目底色標示。</p>
       </div>
       <div class="preview"><div class="cap"><span>受試者看到的畫面</span></div><div class="frame" id="textPreview"></div></div>

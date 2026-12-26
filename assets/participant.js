@@ -80,7 +80,9 @@
     return list.concat(all.filter(s => !list.includes(s)));      // 作答期間管理者新增的題組放到最後
   };
   const shuffle = a => { for (let k = a.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [a[k], a[j]] = [a[j], a[k]]; } return a; };
-  const varsFor = list => textVars(CFG, { DEMO: API.demo, N_SETS: list.length || "", ITEMS_RANGE: itemsRange(list) });
+  // {{DEVICE}}：觸控為主的裝置（平板）代入「平板」，其他代入「電腦」（與作答說明選電腦版或平板版的判斷相同）
+  const TOUCH = matchMedia("(pointer: coarse)").matches;
+  const varsFor = list => textVars(CFG, { DEMO: API.demo, N_SETS: list.length || "", ITEMS_RANGE: itemsRange(list), DEVICE: TOUCH ? "平板" : "電腦" });
   let V = varsFor(setsOf(formal[0]?.booklet));
 
   /* ---------- 測試模式（?test=TEST_KEY）：不擋重複作答、不記「已完成」、資料標記為測試；可用 &booklet= 指定題本 ---------- */
@@ -366,8 +368,7 @@
   async function instructions() {
     S.stage = "instructions"; saveState(); drawSteps();
     // 觸控為主的裝置（平板）顯示平板版說明
-    const touch = matchMedia("(pointer: coarse)").matches;
-    show(PAGE_HTML.instructions(touch ? { ...T, instructions: T.instructions_touch } : T, V));
+    show(PAGE_HTML.instructions(TOUCH ? { ...T, instructions: T.instructions_touch } : T, V));
     await nextClick("[data-next]");
     goFullscreen();
   }

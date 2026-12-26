@@ -1,6 +1,6 @@
 /* 受試者各頁的文字：這裡是預設值，管理者頁「頁面文字」修改後存在試算表的 Texts 工作表，優先使用。
    格式見 render.js 的 renderText：空一行分段、「## 」小標題、「- 」條列、**粗體**、__底線__、{{變數}}。
-   可用變數：{{YEARS}}（如 114或115）、{{SET_MINUTES}}、{{TIME_LIMIT}}（作答時間上限，分鐘）、{{N_SETS}}、{{ITEMS_RANGE}}（每個題組的題數，如 1 至 3）、{{N}}（未作答題數，只用在完成題組的確認視窗） */
+   可用變數：{{YEARS}}（如 114或115）、{{SET_MINUTES}}、{{TIME_LIMIT}}（作答時間上限，分鐘）、{{N_SETS}}、{{ITEMS_RANGE}}（每個題組的題數，如 1 至 3）、{{DEVICE}}（依裝置自動代入「電腦」或「平板」）、{{N}}（未作答題數，只用在完成題組的確認視窗） */
 const TEXT_PAGES = [
   { page: "device", name: "裝置檢查（不符合時）", fields: [
     { key: "device_block", label: "說明", rows: 5, def:
@@ -22,7 +22,7 @@ const TEXT_PAGES = [
 
 ## 研究程序與所需時間
 - 依序填寫背景問卷、閱讀作答說明、完成一個練習題組，接著作答 {{N_SETS}} 個閱讀題組，最後填寫簡短的回饋問卷。
-- 全程約 50–60 分鐘，請使用電腦，在安靜、不受打擾的環境獨立完成。
+- 全程約 50–60 分鐘，請使用{{DEVICE}}，在安靜、不受打擾的環境獨立完成。
 - 每個題組作答完成後，會請你評定剛才花了多少心力。題組需依序作答，完成後不能返回。
 
 ## 系統記錄的資料
@@ -148,7 +148,7 @@ function bgQuestions(T) {
 }
 const textVars = (cfg, extra = {}) => {
   const ys = (cfg.ITEM_YEARS || []).map(String);
-  return { YEARS: ys.length > 1 ? ys.slice(0, -1).join("、") + "或" + ys[ys.length - 1] : ys.join(""), SET_MINUTES: cfg.SET_MINUTES_HINT || "8–10", TIME_LIMIT: String(Number(cfg.TIME_LIMIT_MIN) || ""), MIN_WIDTH: cfg.MIN_WIDTH || 900, ...extra };
+  return { YEARS: ys.length > 1 ? ys.slice(0, -1).join("、") + "或" + ys[ys.length - 1] : ys.join(""), SET_MINUTES: cfg.SET_MINUTES_HINT || "8–10", TIME_LIMIT: String(Number(cfg.TIME_LIMIT_MIN) || ""), MIN_WIDTH: cfg.MIN_WIDTH || 900, DEVICE: "電腦", ...extra };
 };
 // 題組的題數範圍，給 {{ITEMS_RANGE}}：「1 至 3」；每個題組題數相同時只寫一個數字
 const itemsRange = sets => {
