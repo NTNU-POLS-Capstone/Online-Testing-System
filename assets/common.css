@@ -171,7 +171,9 @@ body.fs-covered .timer{z-index:70}
 .ch.pre-pen{background:color-mix(in srgb,var(--mark) 60%,transparent)}
 .ch.pre-erase{background:#e5e7eb;text-decoration:line-through}
 .touch-hint{display:none;font-size:.85rem;color:var(--muted)}
-.set-screen.touch-mode .touch-hint{display:inline}
+/* 觸控時：工具按鈕緊接在「題組 n / N」後面（置左），提示文字放在最右邊 */
+.set-screen.touch-mode .taskbar{justify-content:flex-start}
+.set-screen.touch-mode .touch-hint{display:inline;margin-left:auto}
 .ch.hl{background:var(--mark);color:var(--mark-ink)}
 .set-screen .taskbar{max-width:calc(42.5em*17/15 + 6em*17/15);margin-left:auto;margin-right:auto}
 
