@@ -102,6 +102,9 @@ const TEXT_PAGES = [
 `## 繼續作答
 上次的作答還沒完成。按下「繼續作答」會回到剛才的地方，已作答的內容都還在。` },
     { key: "fullscreen_bar", label: "退出全螢幕時的提示列", rows: 1, def: "你已離開全螢幕。按這裡回到全螢幕作答。" },
+    { key: "fullscreen_cover", label: "退出全螢幕時蓋住題目的提示", rows: 3, def:
+`## 請回到全螢幕
+作答時需要在全螢幕下才能看到題目。請按下方按鈕回到全螢幕繼續作答，已作答的內容都還在。作答時間不會暫停。` },
     { key: "leave_warning", label: "離開頁面前的提醒（部分瀏覽器不顯示自訂文字）", rows: 1, def: "作答尚未完成，確定要離開嗎？" }] }
 ];
 const DEFAULT_TEXTS = Object.fromEntries(TEXT_PAGES.flatMap(p => p.fields.map(f => [f.key, f.def])));
@@ -199,6 +202,7 @@ const PAGE_HTML = {
   complete: (T, V, cfg) => `<div class="panel">${renderText(T.complete, V)}
       ${cfg.REWARD_FORM_URL ? `<p>${renderTextInline(T.reward, V)}<br><a href="${esc(cfg.REWARD_FORM_URL)}" target="_blank" rel="noopener">酬謝領取表單</a></p>` : ""}
       ${V.DEMO ? '<p class="muted">示範模式：資料存在這台電腦的瀏覽器，可到 <a href="admin.html">管理者頁</a>（密碼 demo）查看。</p>' : ""}</div>`,
+  fullscreen_cover: (T, V) => `<div class="panel">${renderText(T.fullscreen_cover, V)}<button class="btn center" type="button" data-fs>回到全螢幕</button></div>`,
   already_done: (T, V) => `<div class="panel">${renderText(T.already_done, V)}${V.DEMO ? '<p class="muted">示範模式：<button class="btn ghost small" type="button" data-reset>清除這台電腦的作答紀錄</button></p>' : ""}</div>`,
   resume: (T, V) => `<div class="stack"><div class="panel">${renderText(T.resume, V)}</div><button class="btn center" type="button" data-next>繼續作答</button><p class="muted center-text"><button class="linkbtn" type="button" data-restart>不是你開始的作答？從頭開始</button></p></div>`
 };

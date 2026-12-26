@@ -45,7 +45,16 @@
     form.addEventListener("input", save);
     form.addEventListener("change", save);   // 複選題的隱藏欄位在勾選框自己的 change 先更新，這裡才存
   }
-  const goFullscreen = () => { try { const p = document.documentElement.requestFullscreen?.(); if (p) p.catch(() => {}); } catch (e) {} };
+  // fsPending：剛要求全螢幕、還沒切換完成（這段時間不要閃出遮罩）
+  let fsPending = false;
+  const goFullscreen = () => {
+    try {
+      const p = document.documentElement.requestFullscreen?.();
+      if (!p) return Promise.resolve(false);
+      fsPending = true;
+      return p.then(() => true, () => false).finally(() => { fsPending = false; if (typeof updateFsBar === "function") updateFsBar(); });
+    } catch (e) { return Promise.resolve(false); }
+  };
 
   /* ---------- 載入題目、頁面文字、圖片 ---------- */
   let content;
@@ -183,9 +192,24 @@
   const fsbar = document.getElementById("fsbar");
   fsbar.textContent = T.fullscreen_bar;
   fsbar.addEventListener("click", goFullscreen);
+  /* 題組頁（練習與正式）不在全螢幕時，用遮罩蓋住題目，按「回到全螢幕」才看得到；計時照常進行。
+     瀏覽器不支援全螢幕（例如 iPad 的 Safari），或按了仍無法進入全螢幕時，不遮（只顯示提示列），避免受試者卡住 */
+  const fscover = document.createElement("div");
+  fscover.className = "fscover"; fscover.hidden = true;
+  fscover.innerHTML = PAGE_HTML.fullscreen_cover(T, V);
+  document.body.appendChild(fscover);
+  let fsBroken = false;
+  fscover.querySelector("[data-fs]").addEventListener("click", async () => {
+    if (!(await goFullscreen()) && !document.fullscreenElement) fsBroken = true;
+    updateFsBar();
+  });
   const updateFsBar = () => {
-    fsbar.hidden = !(testing() && document.fullscreenEnabled && !document.fullscreenElement);
+    const off = testing() && document.fullscreenEnabled && !document.fullscreenElement;
+    const cover = off && !!visit && !fsPending && !fsBroken;
+    fsbar.hidden = !off || cover;
+    fscover.hidden = !cover;
     document.body.classList.toggle("has-fsbar", !fsbar.hidden);      // 版面往下讓出提示列的高度
+    document.body.classList.toggle("fs-covered", cover);
   };
 
   /* ---------- 右上角計時：正式題組的累計作答時間（含評定心力的時間，練習不計）----------
@@ -348,6 +372,7 @@
       const t0 = start - s.activeMs;                     // performance.now() - t0 ＝ 在這個題組的累計時間
       const st = attachHighlighter(screenEl, t0, isFormal ? s : null);
       visit = { i, start, st, practice: !isFormal };
+      updateFsBar();
       if (isFormal) {
         Object.assign(away, { active: true, open: null, leaves: s.leaves, fsExits: s.fsExits, t0 });
         S.visit = { i, wall: Date.now(), active0: s.activeMs };
@@ -390,6 +415,7 @@
           S.visit = null; S.openLeave = null;
         }
         visit = null;
+        updateFsBar();
         resolve();
       };
       if (isFormal && LIMIT_MS) visit.timeUp = () => { S.timedOut = true; finishSet("timeout"); };

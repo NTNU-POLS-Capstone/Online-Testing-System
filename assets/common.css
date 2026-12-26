@@ -90,6 +90,11 @@ body.has-fsbar .taskbar{top:42px}
 .fsbar{position:fixed;top:0;left:0;right:0;z-index:40;font:inherit;font-size:.9rem;font-weight:500;border:0;cursor:pointer;
   background:var(--flag);color:var(--flag-ink);padding:8px 16px;text-align:center}
 
+/* 題組頁不在全螢幕時蓋住題目（計時器仍顯示在上面） */
+.fscover{position:fixed;inset:0;z-index:60;background:var(--bg);display:grid;place-items:center;padding:24px}
+.fscover .panel{max-width:520px;display:grid;gap:14px}
+body.fs-covered{overflow:hidden}
+body.fs-covered .timer{z-index:70}
 .testbar{position:sticky;top:0;z-index:35;margin:-24px -16px 12px;padding:4px 16px;background:var(--accent-soft);color:var(--accent);font-size:.82rem;text-align:center}
 
 /* 完成題組的確認視窗 */

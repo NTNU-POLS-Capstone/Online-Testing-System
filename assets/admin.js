@@ -787,7 +787,7 @@ function textPreview(page) {
     effort: () => PAGE_HTML.effort(T, V),
     post: () => PAGE_HTML.post(T, V),
     complete: () => PAGE_HTML.complete(T, V, APP_CONFIG),
-    misc: () => PAGE_HTML.already_done(T, V) + "<hr>" + PAGE_HTML.resume(T, V) + `<hr><p class="fsbar" style="position:static">${esc(T.fullscreen_bar)}</p><p class="muted">離開頁面前的提醒：${esc(T.leave_warning)}</p>`
+    misc: () => PAGE_HTML.already_done(T, V) + "<hr>" + PAGE_HTML.resume(T, V) + `<hr><p class="fsbar" style="position:static">${esc(T.fullscreen_bar)}</p>` + PAGE_HTML.fullscreen_cover(T, V) + `<p class="muted">離開頁面前的提醒：${esc(T.leave_warning)}</p>`
   }[page];
   $("#textPreview").innerHTML = html ? html() : "";
   $("#textPreview").querySelectorAll("button").forEach(b => { b.type = "button"; });
