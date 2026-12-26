@@ -174,6 +174,12 @@
     if (ev === "contextmenu" && lastPointer !== "mouse") return;
     S.copyN = (S.copyN || 0) + 1;
   }));
+  // 把選取的文字拖到其他分頁或網址列（不會觸發 copy）：擋下，有選取文字時算一次複製嘗試
+  document.addEventListener("dragstart", e => {
+    if (!testing()) return;
+    e.preventDefault();
+    if (String(window.getSelection() || "").trim()) S.copyN = (S.copyN || 0) + 1;
+  });
   // 切換全螢幕後 1.5 秒內的失焦不計
   const leaveStart = via => {
     if (!away.active || away.open) return;
