@@ -781,7 +781,7 @@ function textPreview(page) {
     device: () => PAGE_HTML.device(T, V, false) + "<hr>" + PAGE_HTML.device_narrow(T, V),
     consent: () => PAGE_HTML.consent(T, V),
     background: () => PAGE_HTML.background(T, V, APP_CONFIG),
-    instructions: () => PAGE_HTML.instructions(T, V),
+    instructions: () => `<p class="muted">電腦版</p>` + PAGE_HTML.instructions(T, V) + `<hr><p class="muted">平板版</p>` + PAGE_HTML.instructions({ ...T, instructions: T.instructions_touch }, V),
     practice: () => PAGE_HTML.practice_intro(T, V) + "<hr>" + PAGE_HTML.practice_end(T, V) + "<hr>" + PAGE_HTML.formal_start(T, V),
     confirm: () => `<div class="modal-box" style="margin:0 auto"><p>${renderTextInline(T.confirm_blank, V)}</p><p class="muted">（以上為還有 2 題未作答時）</p><hr><p>${renderTextInline(T.confirm_all, V)}</p></div><hr>` + PAGE_HTML.time_up(T, V) + "<hr>" + PAGE_HTML.time_up_effort(T, V),
     effort: () => PAGE_HTML.effort(T, V),

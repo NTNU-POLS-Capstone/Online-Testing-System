@@ -46,13 +46,17 @@
     form.addEventListener("change", save);   // 複選題的隱藏欄位在勾選框自己的 change 先更新，這裡才存
   }
   // fsPending：剛要求全螢幕、還沒切換完成（這段時間不要閃出遮罩）
-  let fsPending = false;
+  // fsArmed：這次開啟頁面後已經要求過全螢幕（重新整理後的接續頁，按「繼續作答」前不遮）
+  let fsPending = false, fsArmed = false;
   const goFullscreen = () => {
+    fsArmed = true;
     try {
       const p = document.documentElement.requestFullscreen?.();
       if (!p) return Promise.resolve(false);
       fsPending = true;
-      return p.then(() => true, () => false).finally(() => { fsPending = false; if (typeof updateFsBar === "function") updateFsBar(); });
+      const done = () => { fsPending = false; if (typeof updateFsBar === "function") updateFsBar(); };
+      setTimeout(done, 1500);                            // 有些瀏覽器已在全螢幕時不回應：最多等 1.5 秒
+      return p.then(() => true, () => false).finally(done);
     } catch (e) { return Promise.resolve(false); }
   };
 
@@ -192,7 +196,7 @@
   const fsbar = document.getElementById("fsbar");
   fsbar.textContent = T.fullscreen_bar;
   fsbar.addEventListener("click", goFullscreen);
-  /* 題組頁（練習與正式）不在全螢幕時，用遮罩蓋住題目，按「回到全螢幕」才看得到；計時照常進行。
+  /* 練習與正式作答期間（含心力評定、練習結束、正式開始等頁）不在全螢幕時，用遮罩蓋住畫面，按「回到全螢幕」才看得到；計時照常進行。
      瀏覽器不支援全螢幕（例如 iPad 的 Safari），或按了仍無法進入全螢幕時，不遮（只顯示提示列），避免受試者卡住 */
   const fscover = document.createElement("div");
   fscover.className = "fscover"; fscover.hidden = true;
@@ -205,7 +209,7 @@
   });
   const updateFsBar = () => {
     const off = testing() && document.fullscreenEnabled && !document.fullscreenElement;
-    const cover = off && !!visit && !fsPending && !fsBroken;
+    const cover = off && fsArmed && !fsPending && !fsBroken;
     fsbar.hidden = !off || cover;
     fscover.hidden = !cover;
     document.body.classList.toggle("has-fsbar", !fsbar.hidden);      // 版面往下讓出提示列的高度
@@ -350,7 +354,9 @@
 
   async function instructions() {
     S.stage = "instructions"; saveState(); drawSteps();
-    show(PAGE_HTML.instructions(T, V));
+    // 觸控為主的裝置（平板）顯示平板版說明
+    const touch = matchMedia("(pointer: coarse)").matches;
+    show(PAGE_HTML.instructions(touch ? { ...T, instructions: T.instructions_touch } : T, V));
     await nextClick("[data-next]");
     goFullscreen();
   }
