@@ -69,20 +69,28 @@ mark.todo{background:var(--flag-soft);color:var(--warn);border-radius:3px;paddin
 .set-actions .answered{margin:0}
 
 /* 右上角計時、退出全螢幕的提示列。計時疊在提示列與測試模式提示列上方（兩者文字置中，不會擋到） */
-.timer{position:fixed;top:6px;right:12px;z-index:45;display:flex;align-items:baseline;gap:8px;pointer-events:none;
-  background:var(--surface);color:var(--ink);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:8px;
-  padding:4px 14px 4px 10px;box-shadow:0 2px 6px rgba(29,39,49,.10);transition:background-color .3s,color .3s,border-color .3s}
-.timer .t-lbl{font-size:.8rem;color:var(--muted);letter-spacing:.04em}
-.timer .t-val{font-family:var(--f-num);font-size:1.2rem;font-weight:600;font-variant-numeric:tabular-nums;min-width:4.6ch;text-align:right}
-.timer.warn{border-color:var(--flag);background:var(--flag-soft)}                  /* 剩不到 10 分鐘：橘色 */
+.timer{--tc:var(--accent);position:fixed;top:6px;right:12px;z-index:45;display:flex;align-items:center;gap:7px;pointer-events:none;overflow:hidden;
+  background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:5px 14px 8px 11px;
+  box-shadow:0 1px 2px rgba(29,39,49,.06),0 4px 12px rgba(29,39,49,.08);transition:background-color .4s,color .4s,border-color .4s}
+.timer .t-ico{width:15px;height:15px;flex:none;fill:none;stroke:var(--tc);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.timer .t-lbl{font-size:.78rem;color:var(--muted);letter-spacing:.06em}
+.timer .t-val{font-family:var(--f-num);font-size:1.22rem;font-weight:600;line-height:1.2;font-variant-numeric:tabular-nums;min-width:4.6ch;text-align:right;color:var(--ink)}
+.timer .t-bar{position:absolute;left:0;right:0;bottom:0;height:3px;background:color-mix(in srgb,var(--tc) 14%,transparent)}
+.timer .t-bar i{display:block;height:100%;background:var(--tc);transform-origin:left center;transition:transform .3s linear,background-color .4s}
+.timer.warn{--tc:var(--flag);border-color:color-mix(in srgb,var(--flag) 45%,var(--line));background:var(--flag-soft)}   /* 剩不到 10 分鐘：橘色 */
 .timer.warn .t-val{color:var(--flag)}
+.timer.ping{animation:t-ping .8s ease-in-out 2}                                  /* 進入 10 分鐘、5 分鐘時閃兩下 */
+@keyframes t-ping{50%{box-shadow:0 0 0 5px color-mix(in srgb,var(--tc) 28%,transparent),0 4px 12px rgba(29,39,49,.08)}}
+@media (prefers-reduced-motion:reduce){.timer.ping{animation:none}}
 .effort-hint{margin:0 0 4px;color:var(--muted)}
-.timer.low{background:var(--bad);border-color:var(--bad)}                         /* 剩不到 5 分鐘：紅底白字 */
-.timer.low .t-lbl,.timer.low .t-val{color:#fff}
+.timer.low{--tc:#fff;background:var(--bad);border-color:var(--bad)}              /* 剩不到 5 分鐘：紅底白字 */
+.timer.low .t-lbl{color:rgba(255,255,255,.85)}
+.timer.low .t-val{color:#fff}
+.timer.low .t-bar{background:rgba(255,255,255,.25)}
 /* 窄螢幕（含 Windows 縮放 125%、150%）：進度圓圈與工具列讓出計時器的位置，不互相遮住 */
 @media (max-width:1200px){
-  body.timed .progress{padding-inline:150px}
-  body.timed .taskbar{padding-right:176px}
+  body.timed .progress{padding-inline:180px}
+  body.timed .taskbar{padding-right:200px}
 }
 /* 不在全螢幕時，頁面與工具列往下讓出提示列 */
 body.has-fsbar{padding-top:58px}

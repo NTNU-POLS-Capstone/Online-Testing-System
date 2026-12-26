@@ -226,11 +226,23 @@
   const fmt = ms => { const t = Math.floor(ms / 1000); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; };
   const usedMs = () => store.reduce((a, s) => a + s.activeMs, 0) + (visit && !visit.practice ? performance.now() - visit.start : 0) + effortMs();
   const timeLeft = () => LIMIT_MS - usedMs();
-  let timerTxt = "";
-  const setTimer = (lbl, val) => {
-    if (lbl + val === timerTxt) return;
-    timerTxt = lbl + val;
-    timer.innerHTML = `<span class="t-lbl">${lbl}</span><span class="t-val">${val}</span>`;
+  // 計時器：時鐘圖示＋標籤＋時間，底部細條顯示剩餘比例；進入「剩 10 分鐘」「剩 5 分鐘」時輕輕閃兩下提醒
+  timer.innerHTML = `<svg class="t-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="9" r="5.8"/><path d="M8 6v3l2 1.3M6.3 1.6h3.4"/></svg>`
+    + `<span class="t-lbl"></span><span class="t-val"></span><span class="t-bar"><i></i></span>`;
+  const tLbl = timer.querySelector(".t-lbl"), tVal = timer.querySelector(".t-val"), tBar = timer.querySelector(".t-bar"), tFill = tBar.firstChild;
+  timer.addEventListener("animationend", () => timer.classList.remove("ping"));
+  let tLevel = null;
+  const setTimer = (lbl, val, frac = null, level = "") => {
+    if (tLbl.textContent !== lbl) tLbl.textContent = lbl;
+    if (tVal.textContent !== val) tVal.textContent = val;
+    tBar.hidden = frac == null;
+    if (frac != null) tFill.style.transform = `scaleX(${Math.max(0, Math.min(1, frac)).toFixed(4)})`;
+    if (level !== tLevel) {
+      if (tLevel !== null && level) { timer.classList.remove("ping"); void timer.offsetWidth; timer.classList.add("ping"); }
+      timer.classList.toggle("warn", level === "warn");
+      timer.classList.toggle("low", level === "low");
+      tLevel = level;
+    }
   };
   const tick = () => {
     if (LIMIT_MS && visit && visit.timeUp && timeLeft() <= 0) visit.timeUp();
@@ -240,9 +252,8 @@
     if (!on) return;
     if (LIMIT_MS) {
       const left = Math.max(0, timeLeft());
-      setTimer("剩餘時間", fmt(left + 999));                       // 無條件進位到秒：剛開始顯示 60:00，最後一秒顯示 0:01
-      timer.classList.toggle("warn", left < 10 * 60000 && left >= 5 * 60000);   // 剩 10 分鐘：橘色
-      timer.classList.toggle("low", left < 5 * 60000);                          // 剩 5 分鐘：紅底白字
+      // 無條件進位到秒：剛開始顯示 60:00，最後一秒顯示 0:01。剩 10 分鐘：橘色；剩 5 分鐘：紅底白字
+      setTimer("剩餘時間", fmt(left + 999), left / LIMIT_MS, left < 5 * 60000 ? "low" : left < 10 * 60000 ? "warn" : "");
     } else setTimer("已用時間", fmt(usedMs()));
   };
   setInterval(tick, 250);
